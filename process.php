@@ -15,19 +15,25 @@ if(isset($_POST['submit'])) {
     $district=$_POST['registerdistrict'];
     $area=$_POST['registerarea'];
     $landmarks=$_POST['registerlandmarks'];
-    $email_check_query = "SELECT * FROM credentials WHERE email='$email' LIMIT 1";
-    $result = mysqli_query($con, $email_check_query);
-    $user = mysqli_fetch_assoc($result);
-    $email_exists = false;
-    if ($user) { 
-        $email_exists = true;
+
+    // Use prepared statement to check if email exists
+    $stmt = mysqli_prepare($con, "SELECT email FROM credentials WHERE email = ?");
+    mysqli_stmt_bind_param($stmt, "s", $email);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_store_result($stmt);
+
+    if (mysqli_stmt_num_rows($stmt) > 0) {
         echo "<script>alert('This email address is already registered')</script>";
-        echo "<script>window.open('registration.html','_self')</script>";
-    }
-    if (!$email_exists) {
-        $sql="INSERT INTO credentials(name,email,phone,passwd,bloodgrp,gender,birthdate,weight,state,zipcode,district,area,landmark) VALUES('$name','$email','$number','$password','$bloodgroup','$gender','$birthdate','$weight','$state','$zipcode','$district','$area','$landmarks')";
-    
-        if(mysqli_query($con,$sql)) {
+        echo "<script>window.open('registration.php','_self')</script>";
+    } else {
+        // Hash the password
+        $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+
+        // Use prepared statement to insert new user
+        $stmt = mysqli_prepare($con, "INSERT INTO credentials(name,email,phone,passwd,bloodgrp,gender,birthdate,weight,state,zipcode,district,area,landmark) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
+        mysqli_stmt_bind_param($stmt, "sssssssssssss", $name, $email, $number, $hashed_password, $bloodgroup, $gender, $birthdate, $weight, $state, $zipcode, $district, $area, $landmarks);
+
+        if(mysqli_stmt_execute($stmt)) {
             echo "<script>alert('Registration Successfull')</script>";
             $_SESSION["email"] = $email;
             header('location:signupsuccess.php');
@@ -35,6 +41,7 @@ if(isset($_POST['submit'])) {
             echo "Error:".mysqli_error($con);
         }
     }
+    mysqli_stmt_close($stmt);
     mysqli_close($con);
 }
 ?>
